@@ -1,0 +1,48 @@
+- name: Get a Let's Encrypt certificate for the domain
+  when: domain is defined
+  block:
+    - name: Point the DuckDNS record at this host
+      ansible.builtin.uri:
+        url: "https://www.duckdns.org/update?domains={{ domain | replace('.duckdns.org', '') }}&token={{ duckdns_token }}&ip={{ ansible_host }}"
+        return_content: true
+      register: duckdns
+      changed_when: false
+      failed_when: duckdns.content != 'OK'
+      no_log: true
+
+    - name: Wait until the domain resolves to this host
+      ansible.builtin.command: dig +short {{ domain }} A @ns1.duckdns.org
+      register: dns_lookup
+      until: ansible_host in dns_lookup.stdout_lines
+      retries: 30
+      delay: 10
+      changed_when: false
+
+    - name: Request the certificate
+      ansible.builtin.command:
+        cmd: >-
+          docker compose run --rm -p 80:80 certbot certonly --standalone
+          --non-interactive --agree-tos --no-eff-email
+          --email {{ acme_email }} -d {{ domain }}
+          {{ '--staging' if acme_staging | bool else '' }}
+        chdir: "{{ project_dir }}"
+        creates: "{{ project_dir }}/letsencrypt/live/{{ domain }}/fullchain.pem"
+
+- name: Create a self-signed certificate when no domain is set
+  when: domain is not defined
+  block:
+    - name: Create the certificate directory
+      ansible.builtin.file:
+        path: "{{ project_dir }}/letsencrypt/live/{{ server_name }}"
+        state: directory
+        mode: "0700"
+
+    - name: Generate the self-signed certificate
+      ansible.builtin.command:
+        cmd: >-
+          openssl req -x509 -nodes -newkey rsa:2048 -days 365
+          -subj "/CN={{ server_name }}"
+          -addext "subjectAltName=IP:{{ server_name }}"
+          -keyout {{ project_dir }}/letsencrypt/live/{{ server_name }}/privkey.pem
+          -out {{ project_dir }}/letsencrypt/live/{{ server_name }}/fullchain.pem
+        creates: "{{ project_dir }}/letsencrypt/live/{{ server_name }}/fullchain.pem"

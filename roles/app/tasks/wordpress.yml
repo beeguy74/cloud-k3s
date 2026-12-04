@@ -1,0 +1,39 @@
+- name: Wait for the WordPress files and wp-config.php
+  ansible.builtin.command: docker compose exec -T wordpress test -f /var/www/html/wp-config.php
+  args:
+    chdir: "{{ project_dir }}"
+  register: wp_config
+  until: wp_config.rc == 0
+  retries: 30
+  delay: 5
+  changed_when: false
+
+- name: Check whether WordPress is installed
+  ansible.builtin.command: docker compose run --rm -T wpcli wp core is-installed
+  args:
+    chdir: "{{ project_dir }}"
+  register: wp_installed
+  failed_when: wp_installed.rc not in [0, 1]
+  changed_when: false
+
+- name: Install WordPress with WP-CLI
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - run
+      - --rm
+      - -T
+      - wpcli
+      - wp
+      - core
+      - install
+      - "--url={{ site_url }}"
+      - "--title={{ wp_title }}"
+      - "--admin_user={{ wp_admin_user }}"
+      - "--admin_password={{ wp_admin_password }}"
+      - "--admin_email={{ wp_admin_email }}"
+      - --skip-email
+    chdir: "{{ project_dir }}"
+  when: wp_installed.rc != 0
+  no_log: true

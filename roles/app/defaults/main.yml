@@ -1,0 +1,2 @@
+project_dir: /opt/cloud1
+acme_email: "{{ wp_admin_email }}"

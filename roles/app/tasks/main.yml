@@ -1,0 +1,51 @@
+- name: Create the project directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ project_dir }}"
+    - "{{ project_dir }}/nginx"
+    - "{{ project_dir }}/php"
+    - "{{ project_dir }}/letsencrypt"
+
+- name: Copy the Compose file
+  ansible.builtin.copy:
+    src: docker-compose.yml
+    dest: "{{ project_dir }}/docker-compose.yml"
+    mode: "0644"
+
+- name: Copy the PHP upload settings
+  ansible.builtin.copy:
+    src: php/uploads.ini
+    dest: "{{ project_dir }}/php/uploads.ini"
+    mode: "0644"
+
+- name: Write the environment file from the vault
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ project_dir }}/.env"
+    mode: "0600"
+  no_log: true
+
+- name: Write the nginx configuration
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: "{{ project_dir }}/nginx/default.conf"
+    mode: "0644"
+  notify: Restart nginx
+
+- name: Set up the TLS certificate
+  ansible.builtin.import_tasks: tls.yml
+
+- name: Start the stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ project_dir }}"
+    state: present
+    wait: true
+    wait_timeout: 300
+
+- name: Install WordPress
+  ansible.builtin.import_tasks: wordpress.yml

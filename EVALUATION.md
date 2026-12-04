@@ -8,6 +8,7 @@ Full requirement checks: [`docs/subject-checklist.md`](docs/subject-checklist.md
 
 - [ ] About 45 minutes before: deploy one instance from a fresh clone and leave it untouched. It is the fallback if the live run fails (DNS, rate limits).
 - [ ] Vault password at hand (password manager).
+- [ ] Both DuckDNS subdomains exist (`ft-cloud`, `ft-cloud-b`) in your DuckDNS account.
 - [ ] SSH key loaded: `ssh-add ~/.ssh/cloud1` if it has a passphrase.
 - [ ] OpenStack credentials sourced in a terminal; `openstack token issue` works.
 
@@ -41,11 +42,11 @@ Full requirement checks: [`docs/subject-checklist.md`](docs/subject-checklist.md
    ssh-keyscan -H <IP-A> <IP-B> >> ~/.ssh/known_hosts
    ```
    On `REMOTE HOST IDENTIFICATION HAS CHANGED` (reused IP): `ssh-keygen -R <IP>`.
-7. [ ] **Deploy**, one command, both hosts in parallel:
+7. [ ] **Deploy**, one command, both hosts in parallel, with trusted certificates:
    ```bash
-   uv run ansible-playbook site.yml
+   uv run ansible-playbook site.yml -e acme_staging=false
    ```
-8. [ ] **Idempotency:** run it again; the recap shows `changed=0` on both hosts.
+8. [ ] **Idempotency:** run the same command again; the recap shows `changed=0` on both hosts.
 9. [ ] **Verify** (start the port scan first, it takes several minutes):
    - [ ] `nmap -p- <IP>` from outside: only 22, 80, 443 open.
    - [ ] `nc -zv <IP> 3306` fails.

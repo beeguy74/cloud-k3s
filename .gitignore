@@ -1,19 +1,15 @@
-# Secrets and per-deployment values (the encrypted vault file IS committed)
 .env
 inventory.ini
 .vault_pass
 *openrc*.sh
 
-# Private keys, in case one is copied here by mistake
 *.pem
 *.key
 id_rsa*
 id_ed25519*
 
-# Python / uv
 .venv/
 __pycache__/
 *.pyc
 
-# Ansible
 *.retry

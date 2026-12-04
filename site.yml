@@ -1,0 +1,7 @@
+- name: Deploy the WordPress stack
+  hosts: cloud1
+  become: true
+  roles:
+    - common
+    - docker
+    - app
