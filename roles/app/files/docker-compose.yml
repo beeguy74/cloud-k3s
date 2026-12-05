@@ -79,6 +79,7 @@ services:
       WORDPRESS_DB_PASSWORD: ${DB_PASSWORD}
     volumes:
       - wp_data:/var/www/html
+      - ./content:/content:ro
     networks:
       - backend
 

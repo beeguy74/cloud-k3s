@@ -10,6 +10,7 @@
     - "{{ project_dir }}/nginx"
     - "{{ project_dir }}/php"
     - "{{ project_dir }}/letsencrypt"
+    - "{{ project_dir }}/content"
 
 - name: Copy the Compose file
   ansible.builtin.copy:
@@ -21,6 +22,12 @@
   ansible.builtin.copy:
     src: php/uploads.ini
     dest: "{{ project_dir }}/php/uploads.ini"
+    mode: "0644"
+
+- name: Copy the sample page image
+  ansible.builtin.copy:
+    src: content/cloud1-sample.png
+    dest: "{{ project_dir }}/content/cloud1-sample.png"
     mode: "0644"
 
 - name: Write the environment file from the vault

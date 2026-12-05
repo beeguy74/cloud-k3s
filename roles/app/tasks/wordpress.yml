@@ -37,3 +37,67 @@
     chdir: "{{ project_dir }}"
   when: wp_installed.rc != 0
   no_log: true
+
+- name: Read the sample page content
+  ansible.builtin.command: docker compose run --rm -T wpcli wp post get 2 --field=post_content
+  args:
+    chdir: "{{ project_dir }}"
+  register: sample_page
+  changed_when: false
+
+- name: Publish the sample page with its image
+  when: "'cloud1-sample' not in sample_page.stdout"
+  block:
+    - name: Import the sample image into the media library
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - run
+          - --rm
+          - -T
+          - wpcli
+          - wp
+          - media
+          - import
+          - /content/cloud1-sample.png
+          - --post_id=2
+          - --title=Cloud-1 sample image
+          - "--user={{ wp_admin_user }}"
+          - --porcelain
+        chdir: "{{ project_dir }}"
+      register: sample_media
+
+    - name: Get the sample image URL
+      ansible.builtin.command: docker compose run --rm -T wpcli wp post get {{ sample_media.stdout_lines | last }} --field=guid
+      args:
+        chdir: "{{ project_dir }}"
+      register: sample_media_url
+      changed_when: false
+
+    - name: Write the sample page content
+      ansible.builtin.template:
+        src: sample-page.html.j2
+        dest: "{{ project_dir }}/content/sample-page.html"
+        mode: "0644"
+      vars:
+        sample_image_id: "{{ sample_media.stdout_lines | last }}"
+        sample_image_url: "{{ sample_media_url.stdout_lines | last }}"
+
+    - name: Update the sample page
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - run
+          - --rm
+          - -T
+          - wpcli
+          - wp
+          - post
+          - update
+          - "2"
+          - /content/sample-page.html
+          - --post_title=Welcome to cloud-1
+          - "--user={{ wp_admin_user }}"
+        chdir: "{{ project_dir }}"

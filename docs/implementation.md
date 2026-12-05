@@ -62,6 +62,8 @@ Everything lives in `/opt/cloud1` (`project_dir` in `roles/app/defaults/main.yml
 | `nginx/default.conf` | `roles/app/templates/nginx.conf.j2` | Templated because it contains the server name. A change triggers the `Restart nginx` handler |
 | `php/uploads.ini` | `roles/app/files/php/uploads.ini` | Raises the PHP upload limit to 64 MB, so image uploads work |
 | `letsencrypt/` | Created by certbot or the self-signed task | Mounted read-only into nginx at `/etc/letsencrypt` |
+| `content/cloud1-sample.png` | `roles/app/files/content/cloud1-sample.png` | Image of the sample page. Mounted read-only into `wpcli` at `/content` |
+| `content/sample-page.html` | `roles/app/templates/sample-page.html.j2` | Content of the sample page, rendered with the image's new ID and URL |
 
 ### Compose project
 
@@ -71,7 +73,7 @@ Everything lives in `/opt/cloud1` (`project_dir` in `roles/app/defaults/main.yml
 - **Start order:** mariadb has a healthcheck (`healthcheck.sh --connect --innodb_initialized`, shipped with the image). `wordpress` and `phpmyadmin` wait for it to be healthy. nginx starts after them, because it resolves their names at startup.
 - **Restart policy** `unless-stopped` on every long-running service.
 - **Required variables** use `${VAR:?message}`, so Compose refuses to start with a missing secret instead of starting with an empty one.
-- **`wpcli` runs as UID 33,** the `www-data` user of the php-fpm image, so files it touches keep the right owner.
+- **`wpcli` runs as UID 33,** the `www-data` user of the php-fpm image, so files it touches keep the right owner. It also mounts `./content` read-only at `/content`, to read the sample page files.
 
 ### Task order
 
@@ -82,6 +84,27 @@ Everything lives in `/opt/cloud1` (`project_dir` in `roles/app/defaults/main.yml
    - Wait until the php-fpm container has copied WordPress into the volume and written `wp-config.php`.
    - Run `wp core is-installed`. Return code 0 means installed, 1 means not installed.
    - Only when not installed: `wp core install` with the URL, title and admin account from the variables. The task is `no_log` because the password is on the command line.
+5. **Sample page**, see below.
+
+## Sample page content
+
+The sample page (page ID 2, created by `wp core install`) carries content edited once by hand in WordPress: the title "Welcome to cloud-1" and an image above the default text. That content is kept in the repository as code, so every new server shows it.
+
+- The page HTML is the template `roles/app/templates/sample-page.html.j2`. It was taken from the database of the first deployment.
+- The image is `roles/app/files/content/cloud1-sample.png`.
+
+How the playbook applies it:
+
+1. It reads page 2's content with `wp post get 2 --field=post_content`.
+2. If the content does not contain `cloud1-sample` yet, it:
+   - imports the image with `wp media import --post_id=2 --porcelain`, which prints the new attachment ID. The image gets a new upload path, so its URL is not known in advance;
+   - reads the image URL (the attachment's `guid`);
+   - renders the template with that ID and URL, and `{{ site_url }}` for the dashboard link, so the same content works on every domain;
+   - updates page 2 from the rendered file, with the title.
+
+The WP-CLI commands run as the admin user (`--user`). Without a user, WordPress would filter the HTML of the page, because only users with the `unfiltered_html` capability can save it unchanged.
+
+A database dump would also restore the page, but it contains user emails and password hashes, so it must not go into a public repository. Local dumps go in `backup/`, which is git-ignored.
 
 ## TLS
 
@@ -125,6 +148,8 @@ A second run must end with `changed=0`. How each step achieves it:
 | certbot / openssl | `creates:` the certificate file |
 | `docker_compose_v2` | No container needs creating or recreating |
 | WordPress install | Skipped: `is-installed` returns 0 |
+| Sample page read | Read-only check, marked `changed_when: false` |
+| Sample page import and update | Skipped: page 2 already contains `cloud1-sample` |
 
 ## Several servers
 

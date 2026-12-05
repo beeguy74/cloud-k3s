@@ -47,6 +47,7 @@ Claude (Anthropic) was used throughout this project, first as a tutor and then a
 - `ansible.cfg`
 - `group_vars/all/vars.yml` (first version) and the vault contents
 - The first `common` role tasks
+- The sample page content and image, edited in WordPress; Claude turned them into the template and tasks that restore them
 - Choice of cloud provider, instance size and DuckDNS domain
 
 The student reviews every AI-generated file, is responsible for it, and must be able to explain every line at the defense.
